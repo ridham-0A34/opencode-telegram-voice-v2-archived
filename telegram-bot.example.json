@@ -1,0 +1,33 @@
+{
+  "token": "<telegram-bot-token>",
+  "allowedChats": [123456789],
+  "workdir": "/data/data/com.termux/files/home",
+  "model": "",
+  "agent": "",
+  "autoApprove": true,
+  "voice": {
+    "enabled": true,
+    "replyWithVoice": true,
+    "maxVoiceChars": 1200,
+    "replyTextAlso": false,
+    "stt": {
+      "provider": "auto",
+      "apiKey": "",
+      "apiUrl": "",
+      "model": "",
+      "language": ""
+    },
+    "tts": {
+      "provider": "auto",
+      "apiKey": "",
+      "apiUrl": "",
+      "model": "",
+      "voice": "",
+      "kokoro": {
+        "apiUrl": "",
+        "lang": "en-us",
+        "speed": 1
+      }
+    }
+  }
+}

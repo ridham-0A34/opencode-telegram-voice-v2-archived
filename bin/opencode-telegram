@@ -1,0 +1,106 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Service manager for the OpenCode Telegram bot.
+# Usage: opencode-telegram {start|stop|restart|status|logs|run}
+
+set -u
+export PATH="/data/data/com.termux/files/usr/bin:$PATH"
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+RUN_DIR="$HOME_DIR/.local/share/opencode-telegram-bot"
+BOT_JS="$HOME_DIR/.local/bin/opencode-telegram-bot.mjs"
+CONFIG="$HOME_DIR/.config/opencode/telegram-bot.json"
+PID_FILE="$RUN_DIR/bot.pid"
+LOG_FILE="$RUN_DIR/bot.log"
+
+mkdir -p "$RUN_DIR"
+
+is_running() {
+  local pid
+  [ -f "$PID_FILE" ] || return 1
+  pid=$(cat "$PID_FILE" 2>/dev/null || true)
+  [ -n "${pid:-}" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  if [ -r "/proc/$pid/cmdline" ]; then
+    tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q "opencode-telegram-bot.mjs" || return 1
+  fi
+  return 0
+}
+
+start_bot() {
+  if is_running; then
+    echo "opencode-telegram: already running (pid $(cat "$PID_FILE"))"
+    return 0
+  fi
+  [ -f "$CONFIG" ] || { echo "opencode-telegram: missing config $CONFIG"; return 1; }
+  [ -f "$BOT_JS" ] || { echo "opencode-telegram: missing bot script $BOT_JS"; return 1; }
+  rm -f "$PID_FILE"
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock >/dev/null 2>&1 || true
+  fi
+  cd "$HOME_DIR" || return 1
+  if command -v setsid >/dev/null 2>&1; then
+    setsid nohup node "$BOT_JS" >>"$LOG_FILE" 2>&1 </dev/null &
+  else
+    nohup node "$BOT_JS" >>"$LOG_FILE" 2>&1 </dev/null &
+  fi
+  for _ in $(seq 1 20); do
+    sleep 0.25
+    if is_running; then
+      echo "opencode-telegram: started (pid $(cat "$PID_FILE"))"
+      return 0
+    fi
+  done
+  echo "opencode-telegram: failed to start; recent log:"
+  tail -n 20 "$LOG_FILE" 2>/dev/null || true
+  rm -f "$PID_FILE"
+  return 1
+}
+
+stop_bot() {
+  if ! is_running; then
+    echo "opencode-telegram: not running"
+    rm -f "$PID_FILE"
+    return 0
+  fi
+  local pid
+  pid=$(cat "$PID_FILE")
+  kill -TERM "$pid" 2>/dev/null || true
+  for _ in $(seq 1 24); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.25
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -KILL "$pid" 2>/dev/null || true
+  fi
+  rm -f "$PID_FILE"
+  echo "opencode-telegram: stopped (pid $pid)"
+}
+
+status_bot() {
+  if is_running; then
+    echo "opencode-telegram: running (pid $(cat "$PID_FILE"))"
+  else
+    echo "opencode-telegram: stopped"
+    return 1
+  fi
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+  start) start_bot ;;
+  stop) stop_bot ;;
+  restart) stop_bot; start_bot ;;
+  status) status_bot ;;
+  logs)
+    lines="${2:-100}"
+    tail -n "$lines" -f "$LOG_FILE"
+    ;;
+  run)
+    cd "$HOME_DIR" || exit 1
+    exec node "$BOT_JS"
+    ;;
+  *)
+    echo "Usage: opencode-telegram {start|stop|restart|status|logs [lines]|run}"
+    exit 2
+    ;;
+esac

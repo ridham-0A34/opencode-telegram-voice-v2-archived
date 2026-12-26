@@ -1,0 +1,16 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Service manager + CLI for the Kaggle voice STT+TTS host helper.
+# Usage: kaggle-voice {start|ensure|stop|status|sync|logs [n]|stt <file>|tts <text>}
+# Delegates to ~/.local/bin/kaggle-voice.mjs (Node built-ins only).
+
+set -u
+export PATH="/data/data/com.termux/files/usr/bin:$PATH"
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+HELPER_JS="$HOME_DIR/.local/bin/kaggle-voice.mjs"
+
+[ -f "$HELPER_JS" ] || { echo "kaggle-voice: missing helper $HELPER_JS"; exit 1; }
+
+cmd="${1:-status}"
+shift || true
+node "$HELPER_JS" "$cmd" "$@"

@@ -1,0 +1,25 @@
+✅ Kaggle voice is live — voice notes now work with zero API keys.
+
+What you can do
+• Send a voice note to this bot: it is transcribed on a private CPU-only Kaggle kernel and continues the same OpenCode chat/session as text.
+• Voice-originated prompts get a spoken voice-note reply (OGG/Opus). Answers over 1,200 characters also send the full text. Text prompts still get normal text replies.
+• Commands: /voice (status), /voice on, /voice off.
+
+How it works
+• TTS: copied from thewh1teagle/kokoro-onnx (MIT), release model-files-v1.1 — kokoro-v1.0.int8.onnx (114 MB) + voices-v1.0.bin (28 MB, 54 voices).
+• STT: copied from SYSTRAN/faster-whisper — base model, int8 on CPU; audio decoded with ffmpeg to raw PCM → numpy array (bypasses the PyAV decode bug).
+• Lazy cold start: the first voice request launches the private Kaggle kernel automatically and posts a short notice in chat. It stays warm afterward.
+• Serveo tunnel cuts responses over ~5s, so STT/TTS run as background jobs and the host polls for results; longer requests succeed.
+• Storage: models are cached in Kaggle working storage while the kernel runs. Kaggle wipes working storage between fresh sessions, so a cold start reloads them automatically (Kokoro downloads in ~2s; setup ~40s). The long part is Kaggle scheduling (~3–4 min). Kaggle session timeout is ~12h.
+• Manual controls: kaggle-voice status | start | stop | logs | stt <file> | tts <text> --out <file>.
+
+Verified live
+• Cold start + TTS produced a valid OGG/Opus file (OggS magic, 15,125 bytes); STT of that file returned: "Hello, this is a live review test of the Kaggle Voice Service." in 5.95s.
+• Warm TTS: 8.6s for a short line; 45.5s for a 278-character reply (66 KB OGG) — confirms requests past Serveo's 5s limit succeed via job polling.
+• Tests: 89/89 passed; bot restarted and running; kernel healthy (Kokoro + Whisper loaded, 54 voices).
+• Advisor check (Token Harbor — DeepSeek V4.1 Flash Free) caught the Serveo 5s limit and helper bugs; fixes applied. I also caught and fixed one retry-path bug during review.
+
+Caveats
+• The first voice request after idle can take ~4–5 minutes (Kaggle scheduling); keeping the kernel alive makes later requests fast.
+• Telegram inbound voice limit is 20 MB; spoken voice replies are capped at 1,200 characters with full-text fallback.
+• Free public models; no telephony; no paid API keys. Kaggle's session limits apply.
